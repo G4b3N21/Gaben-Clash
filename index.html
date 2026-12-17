@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hu">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -71,16 +71,16 @@
       color: #fcd34d; padding: 8px 14px; font-size: 12px;
       display: none; justify-content: space-between; align-items: center;
     }
-    .nav-tabs {
-      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;
-      scrollbar-width: none;
+    .nav-row {
+      display: grid; gap: 6px; margin-bottom: 6px;
     }
-    .nav-tabs::-webkit-scrollbar { display: none; }
+    .nav-row.rounds { grid-template-columns: repeat(5, 1fr); }
+    .nav-row.tools { grid-template-columns: repeat(3, 1fr); margin-bottom: 0; }
     .tab-btn {
       background: var(--bg); color: var(--muted);
       border: 1px solid var(--border); border-radius: 8px;
-      padding: 6px 11px; font-size: 12px; font-weight: 600;
-      white-space: nowrap; cursor: pointer;
+      padding: 7px 4px; font-size: 12px; font-weight: 600;
+      text-align: center; cursor: pointer;
     }
     .tab-btn.active {
       background: var(--accent-dark); color: #fff; border-color: var(--accent);
@@ -131,8 +131,6 @@
     }
     textarea { resize: vertical; min-height: 110px; }
     label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; margin-top: 8px; }
-
-    /* Modal */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(0,0,0,0.75);
       display: none; justify-content: center; align-items: center;
@@ -161,8 +159,8 @@
 <body>
 
   <div id="exportBanner" class="export-banner">
-    <span>⚠️ 25+ módosítás történt mentés óta! Ajánlott az Export.</span>
-    <button class="btn btn-sm btn-accent" onclick="exportData()">Export most</button>
+    <span>⚠️ 25+ changes made since last backup! Export recommended.</span>
+    <button class="btn btn-sm btn-accent" onclick="exportData()">Export Now</button>
   </div>
 
   <header>
@@ -180,12 +178,14 @@
       </button>
     </div>
 
-    <div class="nav-tabs" id="navTabs">
+    <div class="nav-row rounds" id="navRounds">
       <button class="tab-btn active" data-tab="r1" onclick="switchTab('r1')">Round 1</button>
       <button class="tab-btn" data-tab="r2" onclick="switchTab('r2')">Round 2</button>
       <button class="tab-btn" data-tab="r3" onclick="switchTab('r3')">Round 3</button>
       <button class="tab-btn" data-tab="r4" onclick="switchTab('r4')">Round 4</button>
       <button class="tab-btn" data-tab="r5" onclick="switchTab('r5')">Round 5</button>
+    </div>
+    <div class="nav-row tools" id="navTools">
       <button class="tab-btn" data-tab="guilds" onclick="switchTab('guilds')">Guilds</button>
       <button class="tab-btn" data-tab="results" onclick="switchTab('results')">Results</button>
       <button class="tab-btn" data-tab="history" onclick="switchTab('history')">History</button>
@@ -198,21 +198,21 @@
   <div id="optionModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
-        <span class="modal-title">⚙️ Option & Beállítások</span>
+        <span class="modal-title">⚙️ Option & Settings</span>
         <button class="btn btn-sm" onclick="closeModal('optionModal')">✕</button>
       </div>
 
       <div class="card" style="background:var(--card-alt)">
-        <div style="font-weight:700; margin-bottom:6px;">Saját Klán adatai</div>
+        <div style="font-weight:700; margin-bottom:6px;">Own Guild Info</div>
         <label>Guild Name</label>
         <input type="text" id="optOwnName" placeholder="Ð3VŁ Chilligans">
         <label>Server</label>
         <input type="text" id="optOwnServer" placeholder="158">
-        <button class="btn btn-accent" style="margin-top:10px; width:100%;" onclick="saveOwnGuildInfo()">Mentés</button>
+        <button class="btn btn-accent" style="margin-top:10px; width:100%;" onclick="saveOwnGuildInfo()">Save</button>
       </div>
 
       <div class="card" style="background:var(--card-alt)">
-        <div style="font-weight:700; margin-bottom:6px;">Biztonsági mentés (Export / Import)</div>
+        <div style="font-weight:700; margin-bottom:6px;">Backup (Export / Import)</div>
         <div class="grid-2">
           <button class="btn btn-accent" onclick="exportData()">⬇️ Export JSON</button>
           <button class="btn" onclick="document.getElementById('importFile').click()">⬆️ Import JSON</button>
@@ -221,13 +221,13 @@
       </div>
 
       <div class="card" style="background:var(--card-alt)">
-        <div style="font-weight:700; margin-bottom:6px;">Archívum (Utolsó 10 hét)</div>
+        <div style="font-weight:700; margin-bottom:6px;">Archive (Last 10 Weeks)</div>
         <select id="archiveSelect"></select>
-        <button class="btn" style="margin-top:8px; width:100%;" onclick="loadFromArchive()">Kiválasztott hét betöltése</button>
+        <button class="btn" style="margin-top:8px; width:100%;" onclick="loadFromArchive()">Load Selected Week</button>
       </div>
 
       <button class="btn btn-danger" style="width:100%;" onclick="archiveAndNewWeek()">
-        📦 Hét lezárása (Archiválás + Új hét)
+        📦 Close Week (Archive + New Week)
       </button>
     </div>
   </div>
