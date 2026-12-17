@@ -1,8 +1,9 @@
-const CACHE_NAME = 'gaben-clash-v2';
+const CACHE_NAME = 'gaben-clash-v3';
 const ASSETS = [
   './',
   './index.html',
   './app.js',
+  './simulator.js',
   './manifest.json',
   './ikon.jpg'
 ];
