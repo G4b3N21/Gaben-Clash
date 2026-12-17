@@ -6,9 +6,9 @@ let state = {
   ownGuild: {
     name: 'Ð3VŁ Chilligans',
     server: '158',
-    members: [] // { id, name, atk, def, total }
+    members: []
   },
-  enemies: [], // { id, name, server, top: [], mid: [], bot: [] } -> { name, total }
+  enemies: [],
   rounds: {
     r1: { enemyId: '', top: [], mid: [], bot: [] },
     r2: { enemyId: '', top: [], mid: [], bot: [] },
@@ -17,8 +17,8 @@ let state = {
     r5: { enemyId: '', top: [], mid: [], bot: [] }
   },
   resultsText: '',
-  history: [], // { name, server, lastSeenWeek }
-  archives: [] // max 10 weeks snapshot
+  history: [],
+  archives: []
 };
 
 let activeTab = 'r1';
@@ -50,7 +50,7 @@ function updateExportIndicator() {
 }
 
 function fmtNum(n) {
-  return Math.round(n || 0).toLocaleString('hu-HU');
+  return Math.round(n || 0).toLocaleString('en-US');
 }
 
 function fmtK(n) {
@@ -75,7 +75,7 @@ function openOptionModal() {
   const sel = document.getElementById('archiveSelect');
   sel.innerHTML = state.archives.length
     ? state.archives.map((a, idx) => `<option value="${idx}">Week: ${esc(a.week)} (${esc(a.savedAt)})</option>`).join('')
-    : '<option value="">Nincs még archivált hét</option>';
+    : '<option value="">No archived weeks yet</option>';
   document.getElementById('optionModal').classList.add('open');
 }
 
@@ -114,9 +114,9 @@ function importData(event) {
       saveState(false);
       closeModal('optionModal');
       render();
-      alert('Sikeres importálás!');
+      alert('Import successful!');
     } catch (err) {
-      alert('Hibás JSON fájl!');
+      alert('Invalid JSON file!');
     }
   };
   reader.readAsText(file);
@@ -124,10 +124,10 @@ function importData(event) {
 }
 
 function archiveAndNewWeek() {
-  if (!confirm('Biztosan lezárod a hetet? A jelenlegi hét bekerül az Archívumba, az ellenfelek és a körök törlődnek (a saját klánod és a History megmarad).')) return;
+  if (!confirm('Close this week? Current data will be saved to Archive, while enemies and round lineups will reset (your guild members and History are kept).')) return;
   const snapshot = JSON.parse(JSON.stringify({
     week: state.week,
-    savedAt: new Date().toLocaleDateString('hu-HU'),
+    savedAt: new Date().toLocaleDateString('en-GB'),
     ownGuild: state.ownGuild,
     enemies: state.enemies,
     rounds: state.rounds,
@@ -149,7 +149,7 @@ function archiveAndNewWeek() {
 function loadFromArchive() {
   const idx = document.getElementById('archiveSelect').value;
   if (idx === '' || !state.archives[idx]) return;
-  if (!confirm('Betöltöd a kiválasztott archivált hetet? A jelenlegi nem mentett változások felülíródnak.')) return;
+  if (!confirm('Load selected archived week? Current unsaved changes will be overwritten.')) return;
   const arch = JSON.parse(JSON.stringify(state.archives[idx]));
   state.week = arch.week;
   state.ownGuild = arch.ownGuild;
@@ -172,7 +172,6 @@ function addToHistory(name, server) {
   }
 }
 
-// Pl: Bella (777K / 828K) -> atk: 777000, def: 828000, total: 1605000
 function parseOwnMembersText(text) {
   const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
   const parsed = [];
@@ -195,7 +194,6 @@ function parseOwnMembersText(text) {
   return parsed;
 }
 
-// Pl: dtronn = 502076 (megtartja a bemásolt sorrendet!)
 function parseEnemyLaneText(text) {
   const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
   const list = [];
@@ -227,7 +225,7 @@ function assignPlayer(roundKey, memberId, lane) {
   });
   if (lane && r[lane]) {
     if (r[lane].length >= 10) {
-      alert('Ebben a sávban már megvan a maximum 10 játékos!');
+      alert('This lane already has the maximum of 10 players!');
       return;
     }
     r[lane].push(memberId);
@@ -246,7 +244,7 @@ function copyFromPrevRound(roundKey) {
   const map = { r2: 'r1', r3: 'r2', r4: 'r3', r5: 'r4' };
   const prev = map[roundKey];
   if (!prev) return;
-  if (!confirm(`Átmásolod a saját sávbeosztást a ${prev.toUpperCase()} fordulóból?`)) return;
+  if (!confirm(`Copy your lane lineup from ${prev.toUpperCase()}?`)) return;
   state.rounds[roundKey].top = [...state.rounds[prev].top];
   state.rounds[roundKey].mid = [...state.rounds[prev].mid];
   state.rounds[roundKey].bot = [...state.rounds[prev].bot];
@@ -274,12 +272,12 @@ function renderRound(roundKey) {
   let html = `
     <div class="card">
       <div class="card-header">
-        <span class="card-title">${roundKey.toUpperCase()} Tervező</span>
-        ${roundKey !== 'r1' ? `<button class="btn btn-sm" onclick="copyFromPrevRound('${roundKey}')">📋 Másolás előző körből</button>` : ''}
+        <span class="card-title">${roundKey.toUpperCase()} Planner</span>
+        ${roundKey !== 'r1' ? `<button class="btn btn-sm" onclick="copyFromPrevRound('${roundKey}')">📋 Copy Previous Round</button>` : ''}
       </div>
-      <label>Ellenfél kiválasztása a sávok összehasonlításához:</label>
+      <label>Select opponent to compare lanes:</label>
       <select onchange="setRoundEnemy('${roundKey}', this.value)">
-        <option value="">-- Válassz ellenfelet (vagy hagyd üresen) --</option>
+        <option value="">-- Select Opponent (or leave empty) --</option>
         ${state.enemies.map(e => `<option value="${e.id}" ${e.id === r.enemyId ? 'selected' : ''}>${esc(e.name)} ${e.server ? '(' + esc(e.server) + ')' : ''}</option>`).join('')}
       </select>
     </div>
@@ -302,8 +300,8 @@ function renderRound(roundKey) {
           ${enemy ? `<span class="diff-badge ${diff >= 0 ? 'diff-win' : 'diff-lose'}">${diff >= 0 ? '+' : ''}${fmtNum(diff)}</span>` : ''}
         </div>
         <div class="lane-stats">
-          <span>Saját: <b>${fmtNum(ownTotal)}</b> (⚔️${fmtK(ownAtk)} / 🛡️${fmtK(ownDef)})</span>
-          ${enemy ? `<span>| Ellenfél: <b>${fmtNum(enemyTotal)}</b> (${enemyList.length} fő)</span>` : ''}
+          <span>Own: <b>${fmtNum(ownTotal)}</b> (⚔️${fmtK(ownAtk)} / 🛡️${fmtK(ownDef)})</span>
+          ${enemy ? `<span>| Enemy: <b>${fmtNum(enemyTotal)}</b> (${enemyList.length})</span>` : ''}
         </div>
         <div class="grid-2 round-split">
           <div>
@@ -321,10 +319,10 @@ function renderRound(roundKey) {
                   <button class="btn btn-sm btn-danger" onclick="assignPlayer('${roundKey}','${m.id}','')">✕</button>
                 </div>
               </div>
-            `).join('') : '<div style="font-size:11px; color:var(--muted); padding:6px;">Még nincs beosztott játékos</div>'}
+            `).join('') : '<div style="font-size:11px; color:var(--muted); padding:6px;">No players assigned yet</div>'}
           </div>
           <div>
-            <div style="font-size:11px; color:#f87171; margin-bottom:4px; font-weight:600;">${enemy ? esc(enemy.name) : 'Ellenfél nincs kiválasztva'}</div>
+            <div style="font-size:11px; color:#f87171; margin-bottom:4px; font-weight:600;">${enemy ? esc(enemy.name) : 'No opponent selected'}</div>
             ${enemy ? (enemyList.length ? enemyList.map((p, i) => `
               <div class="player-row">
                 <div class="player-info">
@@ -332,7 +330,7 @@ function renderRound(roundKey) {
                 </div>
                 <span style="font-weight:600;">${fmtNum(p.total)}</span>
               </div>
-            `).join('') : '<div style="font-size:11px; color:var(--muted); padding:6px;">Nincs adat ebben a sávban</div>') : '<div style="font-size:11px; color:var(--muted); padding:6px;">Válassz ellenfelet fent</div>'}
+            `).join('') : '<div style="font-size:11px; color:var(--muted); padding:6px;">No data in this lane</div>') : '<div style="font-size:11px; color:var(--muted); padding:6px;">Select an opponent above</div>'}
           </div>
         </div>
       </div>
@@ -342,7 +340,7 @@ function renderRound(roundKey) {
   html += `
     <div class="card">
       <div class="card-header">
-        <span class="card-title">Kispad / Szabad játékosok (${bench.length} fő)</span>
+        <span class="card-title">Bench / Available Players (${bench.length})</span>
       </div>
       ${bench.length ? bench.map(m => `
         <div class="player-row">
@@ -356,7 +354,7 @@ function renderRound(roundKey) {
             <button class="btn btn-sm btn-accent" onclick="assignPlayer('${roundKey}','${m.id}','bot')">Bot</button>
           </div>
         </div>
-      `).join('') : '<div style="font-size:12px; color:var(--muted);">Mindenki be van osztva (vagy még nincs feltöltve a saját klán a Guilds fülön).</div>'}
+      `).join('') : '<div style="font-size:12px; color:var(--muted);">All players assigned (or add your guild members in the Guilds tab).</div>'}
     </div>
   `;
 
@@ -371,13 +369,13 @@ function renderGuilds() {
         <button class="btn btn-sm btn-accent" onclick="openOwnMembersModal()">Members (${state.ownGuild.members.length})</button>
       </div>
       <div style="font-size:12px; color:var(--muted);">
-        Összerő: <b style="color:var(--text)">${fmtNum(ownTotal)}</b> | Formátum: <code>Név (756K / 741K)</code>
+        Total Power: <b style="color:var(--text)">${fmtNum(ownTotal)}</b> | Format: <code>Name (756K / 741K)</code>
       </div>
     </div>
 
     <div class="card">
       <div class="card-header">
-        <span class="card-title">⚔️ Ellenfél Klánok (Heti csoport)</span>
+        <span class="card-title">⚔️ Opponent Guilds (Weekly Group)</span>
         <button class="btn btn-sm btn-accent" onclick="openNewEnemyModal()">+ New Guild</button>
       </div>
       ${state.enemies.length ? state.enemies.map(e => {
@@ -400,7 +398,7 @@ function renderGuilds() {
             </div>
           </div>
         `;
-      }).join('') : '<div style="font-size:12px; color:var(--muted);">Még nincs hozzáadva ellenfél ezen a héten. Nyomj a <b>+ New Guild</b> gombra!</div>'}
+      }).join('') : '<div style="font-size:12px; color:var(--muted);">No opponents added this week yet. Tap <b>+ New Guild</b> to add one!</div>'}
     </div>
   `;
   return html;
@@ -410,9 +408,9 @@ function openOwnMembersModal() {
   document.getElementById('membersModalTitle').innerText = `${state.ownGuild.name} — Members`;
   const existingLines = state.ownGuild.members.map(m => `${m.name} (${Math.round(m.atk / 1000)}K / ${Math.round(m.def / 1000)}K)`).join('\n');
   document.getElementById('membersModalBody').innerHTML = `
-    <label>Másold be a tagokat (pl. <code>Bella (777K / 828K)</code>):</label>
+    <label>Paste guild members (e.g. <code>Bella (777K / 828K)</code>):</label>
     <textarea id="ownMembersTextarea" style="min-height:220px;" placeholder="Bella (777K / 828K)&#10;TibzOo (756K / 788K)">${esc(existingLines)}</textarea>
-    <button class="btn btn-accent" style="margin-top:10px; width:100%;" onclick="saveOwnMembers()">Mentés és sorbarendezés</button>
+    <button class="btn btn-accent" style="margin-top:10px; width:100%;" onclick="saveOwnMembers()">Save & Sort</button>
   `;
   document.getElementById('membersModal').classList.add('open');
 }
@@ -432,13 +430,13 @@ function saveOwnMembers() {
 }
 
 function openNewEnemyModal() {
-  document.getElementById('membersModalTitle').innerText = '+ New Guild (Ellenfél)';
+  document.getElementById('membersModalTitle').innerText = '+ New Guild (Opponent)';
   document.getElementById('membersModalBody').innerHTML = `
     <label>Guild Name</label>
-    <input type="text" id="newEnemyName" placeholder="pl. Fairy Tail">
-    <label>Server (opcionális)</label>
-    <input type="text" id="newEnemyServer" placeholder="pl. 83">
-    <button class="btn btn-accent" style="margin-top:12px; width:100%;" onclick="createEnemy()">Létrehozás</button>
+    <input type="text" id="newEnemyName" placeholder="e.g. Fairy Tail">
+    <label>Server (optional)</label>
+    <input type="text" id="newEnemyServer" placeholder="e.g. 83">
+    <button class="btn btn-accent" style="margin-top:12px; width:100%;" onclick="createEnemy()">Create</button>
   `;
   document.getElementById('membersModal').classList.add('open');
 }
@@ -446,7 +444,7 @@ function openNewEnemyModal() {
 function createEnemy() {
   const name = document.getElementById('newEnemyName').value.trim();
   const server = document.getElementById('newEnemyServer').value.trim();
-  if (!name) return alert('Add meg a klán nevét!');
+  if (!name) return alert('Please enter the guild name!');
   const id = 'en_' + Date.now();
   state.enemies.push({ id, name, server, top: [], mid: [], bot: [] });
   addToHistory(name, server);
@@ -459,11 +457,11 @@ function createEnemy() {
 function openEnemyMembersModal(enemyId) {
   const enemy = state.enemies.find(e => e.id === enemyId);
   if (!enemy) return;
-  document.getElementById('membersModalTitle').innerText = `${enemy.name} — Sávok`;
+  document.getElementById('membersModalTitle').innerText = `${enemy.name} — Lanes`;
   const toTxt = (arr) => (arr || []).map(p => `${p.name} = ${p.total}`).join('\n');
   document.getElementById('membersModalBody').innerHTML = `
     <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">
-      Formátum: <code>dtronn = 502076</code> (A sorrend pontosan úgy marad, ahogy bemásolod!)
+      Format: <code>dtronn = 502076</code> (Order is kept exactly as pasted!)
     </div>
     <label>Top Lane</label>
     <textarea id="enTopTxt" placeholder="dtronn = 502076">${esc(toTxt(enemy.top))}</textarea>
@@ -471,7 +469,7 @@ function openEnemyMembersModal(enemyId) {
     <textarea id="enMidTxt" placeholder="kriogen = 767576">${esc(toTxt(enemy.mid))}</textarea>
     <label>Bottom Lane</label>
     <textarea id="enBotTxt" placeholder="Armari = 931095">${esc(toTxt(enemy.bot))}</textarea>
-    <button class="btn btn-accent" style="margin-top:10px; width:100%;" onclick="saveEnemyMembers('${enemy.id}')">Mentés</button>
+    <button class="btn btn-accent" style="margin-top:10px; width:100%;" onclick="saveEnemyMembers('${enemy.id}')">Save</button>
   `;
   document.getElementById('membersModal').classList.add('open');
 }
@@ -488,7 +486,7 @@ function saveEnemyMembers(enemyId) {
 }
 
 function deleteEnemy(enemyId) {
-  if (!confirm('Törlöd ezt az ellenfelet az aktuális hétről?')) return;
+  if (!confirm('Delete this opponent from the current week?')) return;
   state.enemies = state.enemies.filter(e => e.id !== enemyId);
   ['r1', 'r2', 'r3', 'r4', 'r5'].forEach(r => {
     if (state.rounds[r].enemyId === enemyId) state.rounds[r].enemyId = '';
@@ -496,7 +494,6 @@ function deleteEnemy(enemyId) {
   saveState();
   render();
 }
-
 let resultsFilter = '';
 
 function renderResults() {
@@ -513,20 +510,20 @@ function renderResults() {
   return `
     <div class="card">
       <div class="card-header">
-        <span class="card-title">🏆 Fordulók Eredményei</span>
+        <span class="card-title">🏆 Round Results</span>
       </div>
-      <label>Másold be a fordulók eredményeit:</label>
+      <label>Paste round match results:</label>
       <textarea id="resultsInput" style="min-height:130px;" placeholder="Round 4&#10;Ð3VŁ Chilligans (158) 1 : 2 Fairy Tail (83)&#10;Fearless Raiders (873) 0 : 3 The Family (31)">${esc(state.resultsText)}</textarea>
-      <button class="btn btn-accent" style="margin-top:8px; width:100%;" onclick="saveResultsText()">Eredmények mentése</button>
+      <button class="btn btn-accent" style="margin-top:8px; width:100%;" onclick="saveResultsText()">Save Results</button>
     </div>
 
     <div class="card">
       <div class="card-header">
-        <span class="card-title">🔍 Keresés a meccsek között</span>
+        <span class="card-title">🔍 Filter Matches</span>
       </div>
-      <input type="text" placeholder="Klán neve (pl. Fairy Tail)..." value="${esc(resultsFilter)}" oninput="resultsFilter=this.value; renderResultsListOnly()">
+      <input type="text" placeholder="Guild name (e.g. Fairy Tail)..." value="${esc(resultsFilter)}" oninput="resultsFilter=this.value; renderResultsListOnly()">
       <div id="resultsPreviewList" style="margin-top:10px;">
-        ${filteredHtml || '<div style="font-size:12px; color:var(--muted);">Nincs megjeleníthető eredmény.</div>'}
+        ${filteredHtml || '<div style="font-size:12px; color:var(--muted);">No results to display.</div>'}
       </div>
     </div>
   `;
@@ -541,7 +538,7 @@ function renderResultsListOnly() {
     if (/^round\s*\d+/i.test(line)) return `<div class="match-round">${esc(line)}</div>`;
     if (q && !line.toLowerCase().includes(q)) return '';
     return `<div class="match-line">${esc(line)}</div>`;
-  }).join('') || '<div style="font-size:12px; color:var(--muted);">Nincs találat.</div>';
+  }).join('') || '<div style="font-size:12px; color:var(--muted);">No matching results.</div>';
 }
 
 function saveResultsText() {
@@ -572,19 +569,19 @@ function renderHistory() {
   return `
     <div class="card">
       <div class="card-header">
-        <span class="card-title">📚 Guild History (${state.history.length} klán)</span>
+        <span class="card-title">📚 Guild History (${state.history.length} guilds)</span>
       </div>
-      <input type="text" placeholder="Keresés név vagy szerverszám alapján..." value="${esc(historyFilter)}" oninput="historyFilter=this.value; renderHistoryListOnly()">
+      <input type="text" placeholder="Search by guild name or server number..." value="${esc(historyFilter)}" oninput="historyFilter=this.value; renderHistoryListOnly()">
       <div id="historyListContainer" style="margin-top:10px;">
         ${list.length ? list.map((h, idx) => `
           <div class="player-row">
             <div class="player-info">
               <span><b>${esc(h.name)}</b> ${h.server ? `<span style="color:var(--accent)">(${esc(h.server)})</span>` : ''}</span>
-              <span class="player-sub">Utolsó találkozás: ${esc(h.lastSeenWeek || '-')}</span>
+              <span class="player-sub">Last seen: ${esc(h.lastSeenWeek || '-')}</span>
             </div>
             <button class="btn btn-sm btn-danger" onclick="deleteHistoryItem(${idx})">✕</button>
           </div>
-        `).join('') : '<div style="font-size:12px; color:var(--muted);">Még nincs rögzített klán az adatbázisban.</div>'}
+        `).join('') : '<div style="font-size:12px; color:var(--muted);">No guilds recorded in database yet.</div>'}
       </div>
     </div>
   `;
@@ -601,15 +598,15 @@ function renderHistoryListOnly() {
     <div class="player-row">
       <div class="player-info">
         <span><b>${esc(h.name)}</b> ${h.server ? `<span style="color:var(--accent)">(${esc(h.server)})</span>` : ''}</span>
-        <span class="player-sub">Utolsó találkozás: ${esc(h.lastSeenWeek || '-')}</span>
+        <span class="player-sub">Last seen: ${esc(h.lastSeenWeek || '-')}</span>
       </div>
       <button class="btn btn-sm btn-danger" onclick="deleteHistoryItem(${idx})">✕</button>
     </div>
-  `).join('') : '<div style="font-size:12px; color:var(--muted);">Nincs találat.</div>';
+  `).join('') : '<div style="font-size:12px; color:var(--muted);">No matching guilds.</div>';
 }
 
 function deleteHistoryItem(idx) {
-  if (!confirm('Törlöd ezt a klánt a History listából?')) return;
+  if (!confirm('Remove this guild from History?')) return;
   state.history.splice(idx, 1);
   saveState();
   render();
@@ -632,4 +629,3 @@ function render() {
 loadState();
 updateExportIndicator();
 render();
-
