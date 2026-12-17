@@ -271,10 +271,14 @@ function renderRound(roundKey) {
 
   let html = `
     <div class="card">
-      <div class="card-header">
+           <div class="card-header">
         <span class="card-title">${roundKey.toUpperCase()} Planner</span>
-        ${roundKey !== 'r1' ? `<button class="btn btn-sm" onclick="copyFromPrevRound('${roundKey}')">📋 Copy Previous Round</button>` : ''}
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-sm btn-accent" onclick="openSimModal('${roundKey}')">🎲 AI Sim</button>
+          ${roundKey !== 'r1' ? `<button class="btn btn-sm" onclick="copyFromPrevRound('${roundKey}')">📋 Copy Prev</button>` : ''}
+        </div>
       </div>
+
       <label>Select opponent to compare lanes:</label>
       <select onchange="setRoundEnemy('${roundKey}', this.value)">
         <option value="">-- Select Opponent (or leave empty) --</option>
@@ -629,3 +633,97 @@ function render() {
 loadState();
 updateExportIndicator();
 render();
+let lastSimProposal = null;
+
+function openSimModal(roundKey) {
+  const r = state.rounds[roundKey];
+  const enemy = state.enemies.find(e => e.id === r.enemyId);
+  if (!enemy) {
+    alert('Please select an opponent first!');
+    return;
+  }
+  if (state.ownGuild.members.length < 3) {
+    alert('Please add your guild members in the Guilds tab first!');
+    return;
+  }
+
+  document.getElementById('simModal').classList.add('open');
+  document.getElementById('simModalBody').innerHTML = `
+    <div style="text-align:center; padding:20px; color:var(--accent);">
+      ⏳ Running 5,000+ Monte Carlo simulations...
+    </div>
+  `;
+
+  setTimeout(() => {
+    const memberMap = {};
+    state.ownGuild.members.forEach(m => memberMap[m.id] = m);
+
+    const currentLineup = {
+      top: r.top.map(id => memberMap[id]).filter(Boolean),
+      mid: r.mid.map(id => memberMap[id]).filter(Boolean),
+      bot: r.bot.map(id => memberMap[id]).filter(Boolean)
+    };
+
+    const hasCurrent = (currentLineup.top.length + currentLineup.mid.length + currentLineup.bot.length) > 0;
+    const currentStats = hasCurrent ? evaluateLineup(currentLineup, enemy, 2500, false) : null;
+    const best = findBest2Plus1Lineup(state.ownGuild.members, enemy);
+    lastSimProposal = best ? best.lineup : null;
+
+    const formatLaneText = (title, arr) => {
+      const sorted = [...arr].sort((a, b) => a.total - b.total);
+      return `=== ${title} (${sorted.length}) ===\n` + sorted.map((m, i) => `${i + 1}. ${m.name} (${fmtK(m.atk)} / ${fmtK(m.def)})`).join('\n');
+    };
+
+    const copyableText = best ? [
+      formatLaneText('TOP LANE', best.lineup.top),
+      formatLaneText('MIDDLE LANE', best.lineup.mid),
+      formatLaneText('BOTTOM LANE', best.lineup.bot)
+    ].join('\n\n') : '';
+
+    document.getElementById('simModalBody').innerHTML = `
+      ${currentStats ? `
+        <div class="card" style="background:var(--card-alt); margin-bottom:10px;">
+          <div style="font-weight:700; margin-bottom:4px;">📊 Current Lineup Win Chance</div>
+          <div style="font-size:20px; font-weight:800; color:${currentStats.winRate >= 50 ? 'var(--win)' : 'var(--lose)'};">
+            ${currentStats.winRate.toFixed(1)}%
+          </div>
+          <div style="font-size:11px; color:var(--muted); margin-top:4px;">
+            Top: <b>${currentStats.topRate.toFixed(0)}%</b> | Mid: <b>${currentStats.midRate.toFixed(0)}%</b> | Bot: <b>${currentStats.botRate.toFixed(0)}%</b>
+          </div>
+        </div>
+      ` : ''}
+
+      ${best ? `
+        <div class="card" style="background:var(--card-alt); border-color:var(--accent);">
+          <div style="font-weight:700; color:var(--accent); margin-bottom:4px;">🏆 Recommended 2+1 Lineup</div>
+          <div style="font-size:22px; font-weight:800; color:var(--win);">
+            ${best.stats.winRate.toFixed(1)}% <span style="font-size:12px; font-weight:400; color:var(--muted);">(vs known lanes)</span>
+          </div>
+          <div style="font-size:12px; color:var(--warn); margin-top:2px;">
+            🎲 If enemy shuffles lanes: <b>${best.shuffleStats.winRate.toFixed(1)}%</b>
+          </div>
+          <div style="font-size:11px; color:var(--muted); margin-top:6px;">
+            Top: <b>${best.stats.topRate.toFixed(0)}%</b> | Mid: <b>${best.stats.midRate.toFixed(0)}%</b> | Bot: <b>${best.stats.botRate.toFixed(0)}%</b>
+          </div>
+
+          <button class="btn btn-accent" style="width:100%; margin-top:10px;" onclick="applySimProposal('${roundKey}')">
+            ✅ Apply Lineup to ${roundKey.toUpperCase()}
+          </button>
+
+          <label style="margin-top:10px;">Copyable Lineup List:</label>
+          <textarea readonly style="min-height:160px; font-size:11px;">${esc(copyableText)}</textarea>
+        </div>
+      ` : ''}
+    `;
+  }, 50);
+}
+
+function applySimProposal(roundKey) {
+  if (!lastSimProposal) return;
+  state.rounds[roundKey].top = lastSimProposal.top.map(m => m.id);
+  state.rounds[roundKey].mid = lastSimProposal.mid.map(m => m.id);
+  state.rounds[roundKey].bot = lastSimProposal.bot.map(m => m.id);
+  saveState();
+  closeModal('simModal');
+  render();
+}
