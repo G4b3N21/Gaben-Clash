@@ -119,12 +119,11 @@ function evaluateLineup(lineup, enemy, iterations = 1500, shuffleEnemy = false) 
   };
 }
 
-// 2+1 Optimalizáló algoritmus (2 erős sáv max. 10 fővel + 1 áldozati sáv a leggyengébbekkel)
+// Szimmetrikus 2+1 Optimalizáló (két egyforma erejű erős sáv + keverés-álló optimalizálás)
 function findBest2Plus1Lineup(members, enemy) {
   const sorted = [...members].sort((a, b) => a.total - b.total);
   const totalCount = sorted.length;
 
-  // Mennyi ember megy a két támadó sávba (max 10-10) és mennyi az áldozati sávba
   const strongPerLane = Math.min(10, Math.floor(totalCount / 2));
   const strongCount = strongPerLane * 2;
   const sacrificePool = sorted.slice(0, totalCount - strongCount);
@@ -140,49 +139,58 @@ function findBest2Plus1Lineup(members, enemy) {
 
   laneCombos.forEach(combo => {
     const [l1, l2] = combo.attack;
+    const candidates = [];
 
-    // 1. Stratégia: Kígyó-elosztás (kiegyensúlyozott két támadó sáv)
+    // 1. Kígyó-elosztás (alapból közel egyforma erejű két sáv)
     const snake1 = [], snake2 = [];
     strongPool.forEach((p, idx) => {
       if (idx % 4 === 0 || idx % 4 === 3) snake1.push(p);
       else snake2.push(p);
     });
+    candidates.push({ [l1]: snake1, [l2]: snake2, [combo.sac]: sacrificePool });
 
-    // 2. Stratégia: Páros-páratlan váltott elosztás
-    const alt1 = [], alt2 = [];
-    strongPool.forEach((p, idx) => {
-      if (idx % 2 === 0) alt1.push(p);
-      else alt2.push(p);
-    });
-
-    // 3. Stratégia: 60 véletlenszerű variáció a 20 erős emberből
-    const candidates = [
-      { [l1]: snake1, [l2]: snake2, [combo.sac]: sacrificePool },
-      { [l1]: alt1, [l2]: alt2, [combo.sac]: sacrificePool }
-    ];
-
-    for (let t = 0; t < 60; t++) {
+    // 2. 150 olyan variáció generálása, ahol a két támadó sáv összereje 2% különbségen belül van!
+    let attempts = 0;
+    while (candidates.length < 150 && attempts < 3000) {
+      attempts++;
       const shuffledStrong = [...strongPool].sort(() => Math.random() - 0.5);
-      candidates.push({
-        [l1]: shuffledStrong.slice(0, strongPerLane),
-        [l2]: shuffledStrong.slice(strongPerLane),
-        [combo.sac]: sacrificePool
-      });
+      const group1 = shuffledStrong.slice(0, strongPerLane);
+      const group2 = shuffledStrong.slice(strongPerLane);
+
+      const sum1 = group1.reduce((s, p) => s + p.total, 0);
+      const sum2 = group2.reduce((s, p) => s + p.total, 0);
+      const diffRatio = Math.abs(sum1 - sum2) / Math.max(1, (sum1 + sum2) / 2);
+
+      // Csak akkor fogadjuk el jelöltnek, ha a két támadó sáv ereje szinte hajszálra megegyezik!
+      if (diffRatio <= 0.02) {
+        candidates.push({
+          [l1]: group1,
+          [l2]: group2,
+          [combo.sac]: sacrificePool
+        });
+      }
     }
 
-    // Gyors előszűrés (300 szimuláció / jelölt)
+    // Értékelés: 50%-ban az ismert sávok ellen, 50%-ban forgatott/kevert ellenfél-sávok ellen!
     candidates.forEach(cand => {
-      const res = evaluateLineup(cand, enemy, 300, false);
-      if (!bestResult || res.winRate > bestResult.stats.winRate) {
-        bestResult = { lineup: cand, stats: res, sacLane: combo.sac };
+      const knownRes = evaluateLineup(cand, enemy, 200, false);
+      const shuffleRes = evaluateLineup(cand, enemy, 200, true);
+      const combinedScore = (knownRes.winRate * 0.5) + (shuffleRes.winRate * 0.5);
+
+      if (!bestResult || combinedScore > bestResult.combinedScore) {
+        bestResult = {
+          lineup: cand,
+          combinedScore,
+          sacLane: combo.sac
+        };
       }
     });
   });
 
-  // A győztes felállás pontos újraszámolása 3000 szimulációval + stressz-teszttel
+  // Győztes felállás pontos újraszámolása
   if (bestResult) {
     bestResult.stats = evaluateLineup(bestResult.lineup, enemy, 3000, false);
-    bestResult.shuffleStats = evaluateLineup(bestResult.lineup, enemy, 2000, true);
+    bestResult.shuffleStats = evaluateLineup(bestResult.lineup, enemy, 2500, true);
   }
 
   return bestResult;
